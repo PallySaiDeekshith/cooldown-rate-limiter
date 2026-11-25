@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cooldown — Gaming API Rate Limiter Lab</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">CD</span>
+          <div>
+            <h1 class="brand-title">Cooldown</h1>
+            <p class="brand-subtitle">Gaming API Rate Limiter Lab</p>
+          </div>
+        </div>
+
+        <nav class="tabs" role="tablist" aria-label="Main sections">
+          <button
+            class="tab-btn active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-playground"
+            data-tab="playground"
+          >
+            Playground
+          </button>
+          <button
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-boundary"
+            data-tab="boundary"
+          >
+            Boundary Burst
+          </button>
+          <button
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-benchmark"
+            data-tab="benchmark"
+          >
+            Benchmark Lab
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <span id="backend-status" class="status-pill status-checking" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="backend-status-text">Checking server…</span>
+          </span>
+          <button id="reset-all-btn" class="btn btn-danger-outline btn-sm" type="button">
+            Reset All
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline reset confirmation (no window.confirm popup) -->
+      <div id="reset-confirm-bar" class="notice-bar notice-warn hidden" role="alert">
+        <span>Clear all limiter state, request history, and benchmark runs on the backend?</span>
+        <div class="notice-actions">
+          <button id="reset-confirm-yes" class="btn btn-danger btn-sm" type="button">Yes, reset everything</button>
+          <button id="reset-confirm-no" class="btn btn-secondary btn-sm" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Cold-start wake-up banner -->
+      <div id="wakeup-banner" class="notice-bar notice-info hidden" role="status" aria-live="polite">
+        <span id="wakeup-text">Waking up the server… this can take up to a minute on the first visit.</span>
+        <button id="wakeup-retry-btn" class="btn btn-secondary btn-sm hidden" type="button">Try again</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- ==================== TAB 1: PLAYGROUND ==================== -->
+      <section id="panel-playground" class="tab-panel active" role="tabpanel">
+        <div class="section-head">
+          <div>
+            <h2>Rate Limiter Playground</h2>
+            <p class="muted">
+              Pick a gaming API, send real requests, and watch HTTP 200 vs HTTP 429 decisions come straight from the Java backend.
+            </p>
+          </div>
+        </div>
+
+        <!-- 5 gaming API tabs -->
+        <div id="api-tabs" class="api-tabs" role="tablist" aria-label="Gaming APIs"></div>
+
+        <div class="playground-grid">
+          <!-- Left column: Controls -->
+          <div class="card">
+            <div class="api-summary">
+              <div>
+                <div class="api-title-row">
+                  <h3 id="active-api-name">Matchmaking API</h3>
+                  <span id="active-api-algo-pill" class="algo-pill algo-sliding">Sliding Window</span>
+                </div>
+                <p class="endpoint-line">
+                  <span id="active-api-method" class="method-badge">POST</span>
+                  <code id="active-api-endpoint">/api/game/matchmaking</code>
+                </p>
+              </div>
+              <p id="active-api-policy-text" class="policy-text">5 requests / 10s</p>
+            </div>
+
+            <p id="active-api-reason" class="helper-note"></p>
+
+            <!-- Primary manual controls -->
+            <div class="control-stack">
+              <div class="field-row">
+                <label for="player-id-input">Player ID</label>
+                <input
+                  id="player-id-input"
+                  class="input"
+                  type="text"
+                  value="player-1"
+                  maxlength="40"
+                  placeholder="player-1"
+                />
+              </div>
+
+              <div class="action-row">
+                <button id="send-one-btn" class="btn btn-primary btn-lg" type="button">
+                  Send 1 Request
+                </button>
+                <div class="burst-group">
+                  <input
+                    id="burst-count-input"
+                    class="input burst-num"
+                    type="number"
+                    min="1"
+                    max="30"
+                    value="10"
+                    aria-label="Number of requests in burst"
+                  />
+                  <button id="send-burst-btn" class="btn btn-secondary btn-lg" type="button">
+                    Send Burst (10)
+                  </button>
+                </div>
+              </div>
+
+              <p class="tiny-hint">Tip: press <kbd>Enter</kbd> in the Player ID box to fire 1 request.</p>
+            </div>
+
+            <hr class="divider" />
+
+            <!-- Per-player isolation test -->
+            <div class="isolation-launcher">
+              <div>
+                <strong>Per-Player Isolation Test</strong>
+                <p class="muted small">
+                  Sends <code>bot-x99</code> (12 rapid requests) plus 3 normal players (<code>kael</code>, <code>mira</code>, <code>nova</code>, 4 each) to prove one bot cannot starve everyone else.
+                </p>
+              </div>
+              <button id="run-isolation-btn" class="btn btn-accent" type="button">
+                Run Bot vs 3 Players
+              </button>
+            </div>
+
+            <hr class="divider" />
+
+            <!-- Real-time boundary burst test -->
+            <div class="isolation-launcher">
+              <div>
+                <strong>Real-Time Boundary Burst</strong>
+                <p class="muted small">
+                  Waits for the next real window reset, sends a full burst right before and right after it, using live server timestamps.
+                </p>
+              </div>
+              <button id="run-real-boundary-btn" class="btn btn-secondary" type="button">
+                Run Real-Time Boundary Burst
+              </button>
+              <p id="real-boundary-status" class="tiny-hint hidden" aria-live="polite"></p>
+            </div>
+
+            <hr class="divider" />
+
+            <!-- Collapsible Policy Editor -->
+            <details id="policy-details" class="details-box">
+              <summary>Edit API policy (algorithm &amp; limits)</summary>
+              <form id="policy-form" class="policy-form">
+                <div class="field-row">
+                  <label for="policy-algo">Algorithm</label>
+                  <select id="policy-algo" class="input">
+                    <option value="fixed-window">Fixed Window Counter</option>
+                    <option value="sliding-window-counter">Sliding Window Counter</option>
+                    <option value="token-bucket">Token Bucket</option>
+                  </select>
+                </div>
+
+                <div id="window-fields" class="two-col">
+                  <div class="field-row">
+                    <label for="policy-limit">Request limit</label>
+                    <input id="policy-limit" class="input" type="number" min="1" max="1000" value="5" />
+                  </div>
+                  <div class="field-row">
+                    <label for="policy-window">Window (seconds)</label>
+                    <input id="policy-window" class="input" type="number" min="1" max="300" step="1" value="10" />
+                  </div>
+                </div>
+
+                <div id="bucket-fields" class="two-col hidden">
+                  <div class="field-row">
+                    <label for="policy-capacity">Bucket capacity</label>
+                    <input id="policy-capacity" class="input" type="number" min="1" max="1000" value="8" />
+                  </div>
+                  <div class="field-row">
+                    <label for="policy-refill">Refill (tokens/sec)</label>
+                    <input id="policy-refill" class="input" type="number" min="0.1" max="1000" step="0.1" value="0.8" />
+                  </div>
+                </div>
+
+                <div class="policy-actions">
+                  <button id="save-policy-btn" class="btn btn-primary btn-sm" type="submit">
+                    Save Policy &amp; Reset API
+                  </button>
+                  <span id="policy-feedback" class="inline-feedback" aria-live="polite"></span>
+                </div>
+                <p class="tiny-hint">Saving resets existing client counters for this API so old state is never reused.</p>
+              </form>
+            </details>
+          </div>
+
+          <!-- Right column: Latest decision + Isolation results + Feed -->
+          <div class="right-col">
+            <!-- Latest response card -->
+            <div id="last-result-card" class="card result-card result-empty">
+              <div class="result-main">
+                <span id="last-result-badge" class="decision-badge badge-idle">READY</span>
+                <div>
+                  <div id="last-result-title" class="result-title">No request sent yet</div>
+                  <p id="last-result-reason" class="muted small">
+                    Click <strong>Send 1 Request</strong> or <strong>Send Burst</strong> to inspect a live decision.
+                  </p>
+                </div>
+              </div>
+              <div id="last-headers" class="headers-grid hidden">
+                <div class="header-chip"><span>RateLimit-Limit</span><strong id="hdr-limit">-</strong></div>
+                <div class="header-chip"><span>RateLimit-Remaining</span><strong id="hdr-remaining">-</strong></div>
+                <div class="header-chip"><span>RateLimit-Reset</span><strong id="hdr-reset">-</strong></div>
+                <div class="header-chip"><span>Retry-After</span><strong id="hdr-retry">-</strong></div>
+              </div>
+            </div>
+
+            <!-- Per-player isolation result cards -->
+            <div id="isolation-results-card" class="card hidden">
+              <div class="card-head-inline">
+                <h3>Bot vs 3 Players — Isolation Results</h3>
+                <span class="sim-chip">SIMULATED</span>
+              </div>
+              <p id="isolation-summary" class="takeaway-line"></p>
+              <div id="isolation-grid" class="isolation-grid"></div>
+            </div>
+
+            <!-- Unified Request Feed -->
+            <div class="card">
+              <div class="feed-header">
+                <div>
+                  <h3>Live Request Feed</h3>
+                  <p class="muted small">Counters always match the selected filter.</p>
+                </div>
+                <div class="filter-pills" role="tablist" aria-label="Filter requests">
+                  <button class="filter-btn active" data-filter="all" type="button">All</button>
+                  <button class="filter-btn" data-filter="manual" type="button">Manual</button>
+                  <button class="filter-btn" data-filter="simulated" type="button">Simulated</button>
+                </div>
+              </div>
+
+              <div class="stats-strip">
+                <div class="stat-box"><span>Total</span><strong id="stat-total">0</strong></div>
+                <div class="stat-box"><span>Allowed</span><strong id="stat-allowed" class="text-green">0</strong></div>
+                <div class="stat-box"><span>Blocked</span><strong id="stat-blocked" class="text-red">0</strong></div>
+                <div class="stat-box"><span>Block Rate</span><strong id="stat-rate">0%</strong></div>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Time</th>
+                      <th>Player</th>
+                      <th>API</th>
+                      <th>Algorithm</th>
+                      <th>Decision</th>
+                      <th>Quota / Tokens</th>
+                    </tr>
+                  </thead>
+                  <tbody id="feed-tbody">
+                    <tr class="empty-row">
+                      <td colspan="7">Press <strong>Send Burst</strong> to watch the rate limiter kick in.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: BOUNDARY BURST ==================== -->
+      <section id="panel-boundary" class="tab-panel" role="tabpanel">
+        <div class="section-head">
+          <div>
+            <h2>Boundary Burst Demo</h2>
+            <p class="muted">
+              Same 10 timestamps run through all three algorithms on the backend to expose Fixed Window's reset-edge flaw.
+            </p>
+          </div>
+          <div class="boundary-actions">
+            <button id="boundary-run-btn" class="btn btn-primary" type="button">Run Demo</button>
+            <button id="boundary-replay-btn" class="btn btn-secondary" type="button">Replay</button>
+            <button id="boundary-skip-btn" class="btn btn-secondary" type="button">Skip to Results</button>
+          </div>
+        </div>
+
+        <div id="boundary-takeaway" class="takeaway-banner">
+          Click <strong>Run Demo</strong> to test 10 requests clustered around the 10.0s window reset.
+        </div>
+
+        <div id="boundary-chips" class="result-chips"></div>
+
+        <div class="card">
+          <div class="timeline-meta">
+            <span>Rule: <strong>5 requests / 10s</strong> · Token Bucket: <strong>capacity 5, refill 0.5/s</strong></span>
+            <span class="legend-inline">
+              <span class="dot dot-green"></span> Allowed
+              <span class="dot dot-red"></span> Blocked
+              <span class="line-swatch"></span> Reset at 10.0s
+            </span>
+          </div>
+
+          <div id="boundary-timeline" class="timeline-container">
+            <p class="muted empty-pad">Results will appear here after running the demo.</p>
+          </div>
+
+          <details class="details-box details-spaced">
+            <summary>Show the 10 deterministic timestamps (ms)</summary>
+            <p class="ts-list">
+              <code>8000, 8100, 8200, 8300, 8400</code> (end of Window 1) &nbsp;|&nbsp;
+              <code>10000, 10100, 10200, 10300, 10400</code> (start of Window 2)
+            </p>
+          </details>
+        </div>
+
+        <div class="card">
+          <h3>Why Fixed Window fails (in 3 lines)</h3>
+          <ul class="clean-bullets">
+            <li><strong class="text-fixed">Fixed Window (10 allowed, +5 over):</strong> The counter resets to 0 at 10.0s, so it allows 5 requests at 8.0–8.4s and 5 more at 10.0–10.4s — 10 requests in just 2.4s.</li>
+            <li><strong class="text-sliding">Sliding Window Counter (5 allowed, 0 over):</strong> Weights the previous window's count (<code>5 × 0.8 = 4</code>) plus the current window, blocking the second burst.</li>
+            <li><strong class="text-bucket">Token Bucket (6 allowed, +1 refill):</strong> Refills 1 token over the 2.0s gap (<code>2s × 0.5/s</code>), allowing 1 extra request by design while capping the long-term rate.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: BENCHMARK LAB ==================== -->
+      <section id="panel-benchmark" class="tab-panel" role="tabpanel">
+        <div class="section-head">
+          <div>
+            <h2>Benchmark Lab (vs Naive O(n) Log)</h2>
+            <p class="muted">
+              Compare the three O(1) algorithms against an exact timestamp-log baseline on identical seeded datasets.
+            </p>
+          </div>
+          <button id="bench-run-btn" class="btn btn-primary" type="button">Run Benchmark</button>
+        </div>
+
+        <div class="card preset-bar">
+          <div class="preset-group" role="group" aria-label="Benchmark presets">
+            <button class="preset-btn active" data-preset="boundary" type="button">
+              <strong>Boundary stress</strong>
+              <span>1,000 req · 1 player</span>
+            </button>
+            <button class="preset-btn" data-preset="spike" type="button">
+              <strong>Spike 100 players</strong>
+              <span>10,000 req · 100 players</span>
+            </button>
+            <button class="preset-btn" data-preset="many" type="button">
+              <strong>Many clients 1k</strong>
+              <span>20,000 req · 1,000 players</span>
+            </button>
+          </div>
+          <span id="bench-status" class="muted small" aria-live="polite"></span>
+        </div>
+
+        <div id="bench-takeaway" class="takeaway-banner hidden"></div>
+
+        <div class="card">
+          <div class="card-head-inline">
+            <h3>Measured Results</h3>
+            <span id="bench-timing-label" class="muted small"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Algorithm</th>
+                  <th>Allowed</th>
+                  <th>Blocked</th>
+                  <th>Peak in worst 10s</th>
+                  <th>Over limit by</th>
+                  <th>Entries / client</th>
+                  <th>Accuracy vs exact</th>
+                  <th>Median ms</th>
+                  <th>Speed vs naive</th>
+                </tr>
+              </thead>
+              <tbody id="bench-tbody">
+                <tr class="empty-row">
+                  <td colspan="9">Pick a preset and click <strong>Run Benchmark</strong> to measure real Java backend runs.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="tiny-hint hint-spaced">
+            Execution times are tiny and depend on hardware/JVM warm-up. Focus on <strong>accuracy</strong> (boundary bursts) and <strong>memory</strong> (entries stored per client vs the O(n) Naive Log).
+          </p>
+        </div>
+
+        <div id="bench-charts" class="charts-grid hidden">
+          <div class="card">
+            <h3>Allowed vs Limit</h3>
+            <p class="muted small chart-sub">Compares total admitted requests against the per-window limit baseline.</p>
+            <div id="chart-allowed" class="bar-chart"></div>
+          </div>
+          <div class="card">
+            <h3>Peak in worst 10s</h3>
+            <p class="muted small chart-sub">Maximum requests allowed inside any rolling 10s window (dashed line = limit).</p>
+            <div id="chart-peak" class="bar-chart"></div>
+          </div>
+          <div class="card">
+            <h3>Entries stored per client</h3>
+            <p class="muted small chart-sub">O(1) limiters keep 1–2 slots per player; Naive Log stores every timestamp.</p>
+            <div id="chart-memory" class="bar-chart"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Cooldown · Pure HTML, CSS &amp; JavaScript frontend + Java 21 / Spring Boot 3 backend</span>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
