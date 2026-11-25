@@ -1,0 +1,20 @@
+# Maven build output
+backend-java/target/
+*.jar
+*.class
+
+# Leftover local build artifacts
+node_modules/
+dist/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Vercel local files
+.vercel/
+
+# Logs
+*.log
